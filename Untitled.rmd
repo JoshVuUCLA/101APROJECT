@@ -1,0 +1,82 @@
+---
+title: "Lu markdown"
+output: html_document
+date: "2026-03-04"
+---
+
+# Getting everything started
+```{r}
+# Load in Data
+housePriceTrain <- read.csv("HousePriceTrain.csv", stringsAsFactors = TRUE)
+attach(housePriceTrain)
+
+# Install and load packages
+# install.packages("caret")
+# install.packages("tidyverse")
+library(tidyverse)
+```
+
+# Cleaning Data
+```{r}
+# Remove predictors that will break lm model/matrices 
+# Factors with only 1 level
+# Numeric columns with only 1 unique value
+predictor_names <- setdiff(names(housePriceTrain), c("SalePrice", "SalePrice_log"))
+
+# Find constant predictors
+is_constant <- sapply(housePriceTrain[predictor_names], function(x) {
+  if(is.factor(x)) {
+    nlevels(droplevels(x)) <= 1
+  } else {
+    length(unique(x[!is.na(x)])) <= 1
+  }
+})
+
+constant_vars <- names(is_constant)[is_constant]
+if(length(constant_vars) > 0) {
+  housePriceTrain <- housePriceTrain[, setdiff(names(housePriceTrain), constant_vars), drop = FALSE]
+}
+
+# Missing values
+for (nm in names(housePriceTrain)) {
+  if (nm %in% c("SalePrice", "SalePrice_log")) next
+  
+  if (is.numeric(housePriceTrain[[nm]]) || is.integer(housePriceTrain[[nm]])) {
+    med <- median(housePriceTrain[[nm]], na.rm = TRUE)
+    housePriceTrain[[nm]][is.na(housePriceTrain[[nm]])] <- med
+    
+  } else if (is.factor(housePriceTrain[[nm]])) {
+    housePriceTrain[[nm]] <- droplevels(housePriceTrain[[nm]])
+    # Add a "Missing" level
+    if (!("Missing" %in% levels(housePriceTrain[[nm]]))) levels(housePriceTrain[[nm]]) <- c(levels(housePriceTrain[[nm]]), "Missing")
+    housePriceTrain[[nm]][is.na(housePriceTrain[[nm]])] <- "Missing"
+    
+  } else {
+    # If it's character, convert to factor, then do the same
+    housePriceTrain[[nm]] <- as.factor(housePriceTrain[[nm]])
+    if (!("Missing" %in% levels(housePriceTrain[[nm]]))) levels(housePriceTrain[[nm]]) <- c(levels(housePriceTrain[[nm]]), "Missing")
+    housePriceTrain[[nm]][is.na(housePriceTrain[[nm]])] <- "Missing"
+  }
+}
+```
+
+# Full Model
+```{r}
+fullModel <- lm(SalePrice ~ .- SalePrice, data = housePriceTrain)
+summary(fullModel)
+
+anova(fullModel)
+```
+
+# Plots of Full Model
+```{r}
+# Diagnostic Plots
+par(mfrow = c(2, 2))
+plot(fullModel)
+```
+Assumptions violated:
+- Residuals vs. Fitted: Linearity violated as it shows a clear pattern (a dense fan pattern) when it should show no pattern. Also suggests heteroscedasticity, with residuals increasing as fitted values increase.
+- Q-Q Residuals: Normality violated as the tails deviate from reference line
+- Scale-location: Constant variance violated again (all inference tools therefore invalidated) as it shows a non-horizontal trend when it should show a horizontal band with no pattern
+
+
