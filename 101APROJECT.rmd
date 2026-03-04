@@ -1,0 +1,35 @@
+---
+title: "housingdataset"
+output: html_document
+date: "2026-03-03"
+---
+```{r}
+library(ggplot2)
+```
+
+
+```{r}
+house <- read.csv("/Users/joshuavu/SCHOOL/101A/HousePriceTrain.csv")
+head(house)
+summary(house)
+```
+```{r}
+summary(house$SalePrice)
+```
+
+
+
+```{r}
+ggplot(data = house, aes(x = SalePrice)) + 
+  geom_histogram(binwidth = .05) + 
+  scale_x_log10() +
+  labs(title = "Sale Price Histogram")
+
+```
+
+
+```{r}
+numeric_vars <- which(sapply(house, is.numeric))
+correlation <- cor(house[, numeric_vars])
+```
+
